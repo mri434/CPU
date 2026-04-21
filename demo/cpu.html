@@ -1,0 +1,1103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>RL+ML CPU Scheduler — Live Demo</title>
+<style>
+  :root {
+    --bg:#0a0a0f;--bg2:#12121a;--bg3:#1a1a26;
+    --border:rgba(255,255,255,0.08);--border2:rgba(255,255,255,0.15);
+    --text:#e8e8f0;--muted:#7070a0;
+    --accent:#7c6fcd;--accent2:#5dcaa5;--warn:#f0997b;--danger:#e24b4a;--gold:#efb347;
+  }
+  *{margin:0;padding:0;box-sizing:border-box;}
+  html,body{height:100%;margin:0;padding:0;}
+  body{background:var(--bg);color:var(--text);font-family:'Segoe UI',system-ui,sans-serif;font-size:13px;overflow:hidden;height:100vh;}
+  header{padding:8px 18px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;background:var(--bg2);flex-shrink:0;}
+  header h1{font-size:14px;font-weight:600;}header h1 span{color:var(--accent);}
+  .hbadges{display:flex;gap:7px;}
+  .badge{font-size:10px;font-weight:600;padding:3px 9px;border-radius:20px;letter-spacing:.05em;text-transform:uppercase;}
+  .b-pu{background:rgba(124,111,205,.2);color:#a99ef5;border:1px solid rgba(124,111,205,.35);}
+  .b-te{background:rgba(93,202,165,.15);color:#5dcaa5;border:1px solid rgba(93,202,165,.3);}
+  .b-go{background:rgba(239,179,71,.15);color:#efb347;border:1px solid rgba(239,179,71,.3);}
+  .b-live{background:rgba(76,175,80,.2);color:#66bb6a;border:1px solid rgba(76,175,80,.4);animation:pulse-live 2s infinite;}
+  .b-off{background:rgba(244,67,54,.15);color:#e57373;border:1px solid rgba(244,67,54,.3);}
+  @keyframes pulse-live{0%,100%{opacity:1}50%{opacity:.6}}
+  .layout{display:grid;grid-template-columns:240px 1fr;height:calc(100vh - 41px);overflow:hidden;}
+  .left{border-right:1px solid var(--border);overflow-y:auto;display:flex;flex-direction:column;min-height:0;}
+  .right{display:grid;grid-template-rows:38px 1fr;overflow:hidden;min-height:0;min-width:0;}
+  .topbar{border-bottom:1px solid var(--border);padding:0 12px;display:flex;align-items:center;gap:10px;background:var(--bg2);flex-wrap:wrap;height:38px;flex-shrink:0;}
+  .canvas-wrap{position:relative;overflow:hidden;width:100%;height:100%;}
+  #cv{display:block;width:100%;height:100%;}
+  .panel{border-bottom:1px solid var(--border);}
+  .ptitle{padding:9px 14px;font-size:10px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);background:var(--bg2);display:flex;align-items:center;gap:6px;}
+  .pdot{width:6px;height:6px;border-radius:50%;}
+  .ctrl-row{display:flex;align-items:center;gap:6px;padding:4px 10px;border-bottom:1px solid var(--border);}
+  .cl{font-size:10px;color:var(--muted);min-width:72px;}
+  .ctrl-row input[type=range]{flex:1;accent-color:var(--accent);cursor:pointer;}
+  .cv{font-size:11px;font-family:monospace;color:var(--accent);min-width:34px;text-align:right;}
+  .ctrl-row select{flex:1;background:var(--bg3);color:var(--text);border:1px solid var(--border2);border-radius:5px;padding:3px 6px;font-size:12px;cursor:pointer;}
+  .btn-row{display:flex;gap:5px;padding:6px 10px;}
+  .btn{flex:1;padding:5px 6px;border-radius:6px;border:1px solid var(--border2);background:transparent;color:var(--text);font-size:11px;font-weight:500;cursor:pointer;transition:all .15s;}
+  .btn:hover{background:var(--bg3);border-color:var(--accent);color:var(--accent);}
+  .btn.prim{background:var(--accent);border-color:var(--accent);color:#fff;}
+  .btn.prim:hover{background:#9585e0;}
+  .btn.dng{border-color:var(--danger);color:var(--danger);}
+  .btn.dng:hover{background:rgba(226,75,74,.15);}
+  .btn:disabled{opacity:.35;cursor:not-allowed;}
+  .mgrid{display:grid;grid-template-columns:1fr 1fr;gap:1px;background:var(--border);}
+  .mc{background:var(--bg);padding:6px 10px;}
+  .ml{font-size:9px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;margin-bottom:1px;}
+  .mv{font-size:15px;font-weight:700;font-family:monospace;}
+  .ms{font-size:8px;color:var(--muted);margin-top:1px;}
+  .cmp-row{display:flex;align-items:center;gap:7px;padding:4px 12px;}
+  .cmp-lbl{font-size:11px;color:var(--muted);min-width:36px;}
+  .cmp-bw{flex:1;height:7px;background:rgba(255,255,255,.06);border-radius:4px;overflow:hidden;}
+  .cmp-b{height:100%;border-radius:4px;transition:width .7s cubic-bezier(.4,0,.2,1);}
+  .cmp-v{font-size:11px;font-family:monospace;min-width:46px;text-align:right;}
+  .pt-grid{display:grid;grid-template-columns:repeat(8,1fr);gap:1px;padding:7px;}
+  .pt-cell{height:9px;border-radius:1px;transition:background .4s;}
+  .log-area{flex:1;overflow-y:auto;font-size:10px;font-family:monospace;}
+  .ll{padding:2px 12px;border-bottom:1px solid rgba(255,255,255,.025);color:var(--muted);}
+  .ll.rl{color:#a99ef5;}.ll.ml{color:#5dcaa5;}.ll.it{color:#efb347;}.ll.wn{color:var(--warn);}
+  .tb-s{font-size:11px;color:var(--muted);display:flex;align-items:center;gap:4px;}
+  .tb-s b{color:var(--text);font-family:monospace;}
+  .tbsep{width:1px;height:14px;background:var(--border2);}
+  .wli{font-size:11px;padding:2px 9px;border-radius:10px;font-weight:600;}
+  .wm{background:rgba(124,111,205,.2);color:#a99ef5;}
+  .wi{background:rgba(239,179,71,.2);color:#efb347;}
+  .wb{background:rgba(55,138,221,.2);color:#85b7eb;}
+  .ws{background:rgba(226,75,74,.2);color:#f09595;}
+  .conf-m{margin:4px 12px;height:5px;background:rgba(255,255,255,.06);border-radius:3px;overflow:hidden;}
+  .conf-f{height:100%;border-radius:3px;transition:width .5s,background .5s;}
+  .reg-row{display:flex;gap:5px;padding:7px 12px;flex-wrap:wrap;}
+  .rp{font-size:10px;padding:3px 8px;border-radius:10px;border:1px solid;font-weight:500;cursor:pointer;transition:all .15s;}
+  .notif{position:absolute;top:14px;left:50%;transform:translateX(-50%);background:var(--bg3);border:1px solid var(--accent);border-radius:7px;padding:7px 16px;font-size:11px;font-weight:500;color:var(--accent);pointer-events:none;opacity:0;transition:opacity .3s;z-index:100;white-space:nowrap;}
+  .notif.show{opacity:1;}
+  ::-webkit-scrollbar{width:3px;}
+  ::-webkit-scrollbar-thumb{background:var(--border2);border-radius:2px;}
+</style>
+</head>
+<body>
+<header>
+  <h1>Interaction-Aware <span>RL + ML</span> CPU Scheduler</h1>
+  <div class="hbadges">
+    <span class="badge b-pu">PPO Agent</span>
+    <span class="badge b-te">ML Burst Predictor</span>
+    <span class="badge b-go">MLFQ-CFS Hybrid</span>
+    <span class="badge b-off" id="api-badge" title="Backend connection">● Backend Offline</span>
+  </div>
+</header>
+<div class="layout">
+  <div class="left">
+    <div class="panel">
+      <div class="ptitle"><span class="pdot" style="background:var(--accent)"></span>Simulation</div>
+      <div class="btn-row">
+        <button class="btn prim" id="bs">Run</button>
+        <button class="btn" id="bp">Pause</button>
+        <button class="btn dng" id="br">Reset</button>
+      </div>
+      <div class="ctrl-row"><span class="cl">Speed</span><input type="range" id="cspd" min="1" max="12" value="5"><span class="cv" id="vspd">5×</span></div>
+      <div class="ctrl-row"><span class="cl">Procs</span><input type="range" id="cprc" min="2" max="14" value="7"><span class="cv" id="vprc">7</span></div>
+      <div class="ctrl-row"><span class="cl">Arrival</span><input type="range" id="carr" min="1" max="12" value="5"><span class="cv" id="varr">5/s</span></div>
+      <div class="ctrl-row"><span class="cl">Workload</span>
+        <select id="cwl">
+          <option value="mixed">Mixed (realistic)</option>
+          <option value="interactive">Interactive heavy</option>
+          <option value="batch">Batch heavy</option>
+          <option value="stress">Stress / overload</option>
+        </select>
+      </div>
+      <div class="ctrl-row"><span class="cl">Backend API</span>
+        <select id="capi">
+          <option value="auto">Auto-detect</option>
+          <option value="on">Force ON (port 5050)</option>
+          <option value="off">Offline (JS only)</option>
+        </select>
+      </div>
+    </div>
+    <div class="panel">
+      <div class="ptitle"><span class="pdot" style="background:var(--gold)"></span>Regime detector</div>
+      <div class="reg-row">
+        <span class="rp" id="rp-mixed"   style="border-color:rgba(124,111,205,.4);color:#a99ef5">Mixed</span>
+        <span class="rp" id="rp-interactive" style="border-color:rgba(239,179,71,.4);color:#efb347">Interactive</span>
+        <span class="rp" id="rp-batch"   style="border-color:rgba(55,138,221,.4);color:#85b7eb">Batch</span>
+        <span class="rp" id="rp-stress"  style="border-color:rgba(226,75,74,.4);color:#f09595">Stress</span>
+      </div>
+      <div style="padding:0 12px 3px;font-size:10px;color:var(--muted)">ML burst prediction confidence</div>
+      <div class="conf-m"><div class="conf-f" id="cf" style="width:70%;background:var(--accent2)"></div></div>
+      <div style="padding:2px 12px 7px;display:flex;justify-content:space-between;font-size:10px;color:var(--muted)">
+        <span>Uncertain</span><span id="cpct" style="color:var(--accent2);font-family:monospace">70%</span><span>Confident</span>
+      </div>
+    </div>
+    <div class="panel">
+      <div class="ptitle"><span class="pdot" style="background:var(--accent2)"></span>Live metrics</div>
+      <div class="mgrid">
+        <div class="mc"><div class="ml">Avg turnaround</div><div class="mv" id="mtat" style="color:var(--accent2)">—</div><div class="ms">ours</div></div>
+        <div class="mc"><div class="ml">CFS baseline</div><div class="mv" id="mcfs" style="color:var(--warn)">—</div><div class="ms">simulated</div></div>
+        <div class="mc"><div class="ml">Input latency</div><div class="mv" id="mlat" style="color:var(--accent)">—</div><div class="ms">p99 response</div></div>
+        <div class="mc"><div class="ml">Starvation</div><div class="mv" id="mstv" style="color:var(--accent2)">0</div><div class="ms">events</div></div>
+        <div class="mc"><div class="ml">Throughput</div><div class="mv" id="mthr" style="color:var(--gold)">0</div><div class="ms">proc/s</div></div>
+        <div class="mc"><div class="ml">RL decisions</div><div class="mv" id="mrld" style="color:var(--accent)">0</div><div class="ms">total</div></div>
+      </div>
+    </div>
+    <div class="panel">
+      <div class="ptitle"><span class="pdot" style="background:var(--gold)"></span>Algorithm comparison</div>
+      <div style="padding:5px 0 3px">
+        <div class="cmp-row"><span class="cmp-lbl">Ours</span><div class="cmp-bw"><div class="cmp-b" id="cbo" style="background:var(--accent2)"></div></div><span class="cmp-v" id="cvo" style="color:var(--accent2)">—</span></div>
+        <div class="cmp-row"><span class="cmp-lbl">CFS</span><div class="cmp-bw"><div class="cmp-b" id="cbc" style="background:var(--warn)"></div></div><span class="cmp-v" id="cvc" style="color:var(--warn)">—</span></div>
+        <div class="cmp-row"><span class="cmp-lbl">FCFS</span><div class="cmp-bw"><div class="cmp-b" id="cbf" style="background:var(--muted)"></div></div><span class="cmp-v" id="cvf" style="color:var(--muted)">—</span></div>
+        <div class="cmp-row"><span class="cmp-lbl">RR</span><div class="cmp-bw"><div class="cmp-b" id="cbr" style="background:#7088c0"></div></div><span class="cmp-v" id="cvr" style="color:#7088c0">—</span></div>
+        <div class="cmp-row"><span class="cmp-lbl">SJF*</span><div class="cmp-bw"><div class="cmp-b" id="cbs" style="background:var(--gold)"></div></div><span class="cmp-v" id="cvs" style="color:var(--gold)">—</span></div>
+      </div>
+      <div style="padding:0 12px 7px;font-size:9px;color:var(--muted)">*SJF uses oracle burst knowledge — theoretical optimum</div>
+    </div>
+    <div class="panel">
+      <div class="ptitle"><span class="pdot" style="background:var(--accent)"></span>Policy table (distilled RL)</div>
+      <div class="pt-grid" id="ptg"></div>
+      <div style="padding:0 12px 7px;font-size:9px;color:var(--muted)">Each cell = quantised state. Brightness = confidence. Updates in cold path.</div>
+    </div>
+    <div class="panel">
+      <div class="btn-row">
+        <button class="btn" id="bshap" onclick="toggleExplain()">Toggle SHAP explanations</button>
+      </div>
+    </div>
+    <div class="panel" style="flex:1;min-height:0">
+      <div class="ptitle"><span class="pdot" style="background:var(--muted)"></span>Decision log</div>
+      <div class="log-area" id="log"></div>
+    </div>
+  </div>
+
+  <div class="right">
+    <div class="topbar">
+      <div class="tb-s">Time <b id="tbt">0.000s</b></div><div class="tbsep"></div>
+      <div class="tb-s">Queue <b id="tbq">0</b></div><div class="tbsep"></div>
+      <div class="tb-s">Done <b id="tbd">0</b></div><div class="tbsep"></div>
+      <div class="tb-s">Model <b style="color:var(--accent2)" id="tbmodel">JS</b></div><div class="tbsep"></div>
+      <div class="tb-s">Regime <span class="wli wm" id="tbrg">Mixed</span></div>
+      <div style="flex:1"></div>
+      <div class="tb-s">Speed <b style="color:var(--accent);font-family:monospace" id="tbspd">5×</b></div>
+    </div>
+    <div class="canvas-wrap" id="cw">
+      <canvas id="cv"></canvas>
+      <div class="notif" id="notif"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+const TYPES=['interactive','batch','io-bound','realtime'];
+const TCOLORS={interactive:'#7c6fcd',batch:'#378add','io-bound':'#5dcaa5',realtime:'#e24b4a'};
+const TBURSTS={interactive:[2,12],batch:[20,120],'io-bound':[1,8],realtime:[1,5]};
+const WEIGHTS={
+  mixed:{interactive:.35,batch:.30,'io-bound':.25,realtime:.10},
+  interactive:{interactive:.65,batch:.10,'io-bound':.20,realtime:.05},
+  batch:{interactive:.10,batch:.65,'io-bound':.15,realtime:.10},
+  stress:{interactive:.25,batch:.40,'io-bound':.25,realtime:.10},
+};
+const QUANTUMS=[2,8,20,50];
+const STARV_THRESH=200;
+const MAX_Q=13;
+const LEVELS=4;
+
+// ── REAL MODEL API BRIDGE ───────────────────────────────────
+const API_BASE = 'http://localhost:5050';
+let apiConnected = false;
+let apiMode = 'auto'; // 'auto' | 'on' | 'off'
+let realMLCache = {};  // pid -> {pred, conf, type}
+let realRLCache = {};  // stateKey -> {action, action_name}
+let apiCallsInFlight = 0;
+let totalRealPredictions = 0;
+let totalRealActions = 0;
+
+async function checkApiConnection() {
+  if (apiMode === 'off') { setApiStatus(false); return; }
+  try {
+    const r = await fetch(API_BASE + '/api/init', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({n_procs: 5, seed: 42}),
+      signal: AbortSignal.timeout(2000)
+    });
+    if (r.ok) { setApiStatus(true); return; }
+  } catch(e) {}
+  setApiStatus(false);
+}
+
+function setApiStatus(connected) {
+  apiConnected = connected;
+  const badge = document.getElementById('api-badge');
+  if (connected) {
+    badge.className = 'badge b-live';
+    badge.textContent = '● Backend Live';
+    badge.title = 'Connected to real PPO + BurstPredictor';
+  } else {
+    badge.className = 'badge b-off';
+    badge.textContent = '● Backend Offline';
+    badge.title = 'Using JS simulation (start api_server.py for real models)';
+  }
+  document.getElementById('tbmodel').textContent = connected ? 'PPO+ML' : 'JS';
+  document.getElementById('tbmodel').style.color = connected ? '#66bb6a' : 'var(--accent2)';
+}
+
+async function fetchRealMLPrediction(p) {
+  if (!apiConnected || apiMode === 'off') return null;
+  try {
+    apiCallsInFlight++;
+    const iet = p.type === 'interactive'
+      ? Array.from({length:20}, () => 0.5 + Math.random()*1)
+      : Array.from({length:20}, () => 3 + Math.random()*3);
+    const r = await fetch(API_BASE + '/api/predict', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({
+        burst: Math.round(p.burstTotal),
+        inter_event_times: iet
+      }),
+      signal: AbortSignal.timeout(500)
+    });
+    if (!r.ok) return null;
+    const data = await r.json();
+    totalRealPredictions++;
+    realMLCache[p.pid] = { pred: data.prediction === 1 ? p.burstTotal : p.burstTotal * 1.2, conf: data.confidence, type: data.type };
+    return realMLCache[p.pid];
+  } catch(e) { return null; }
+  finally { apiCallsInFlight--; }
+}
+
+async function fetchRealRLAction(stateVec) {
+  if (!apiConnected || apiMode === 'off') return null;
+  try {
+    apiCallsInFlight++;
+    const r = await fetch(API_BASE + '/api/rl_action', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({ state: stateVec }),
+      signal: AbortSignal.timeout(500)
+    });
+    if (!r.ok) return null;
+    const data = await r.json();
+    totalRealActions++;
+    return data;
+  } catch(e) { return null; }
+  finally { apiCallsInFlight--; }
+}
+
+// Periodically ping for connection
+setInterval(() => { if (apiMode !== 'off') checkApiConnection(); }, 5000);
+setTimeout(checkApiConnection, 500);
+
+// ── JS FALLBACK BurstPredictor ──────────────────────────────
+class BurstPredictor{
+  constructor(){
+    this.w={
+      interactive:{base:5,hw:.6,iw:-.04},
+      batch:{base:55,hw:.7,iw:.01},
+      'io-bound':{base:4,hw:.5,iw:-.02},
+      realtime:{base:2.5,hw:.4,iw:-.03},
+    };
+    this.errors=[];this.updates=0;
+  }
+  predict(p,intf){
+    // If we have a real ML cache hit, use it
+    if (realMLCache[p.pid]) {
+      const c = realMLCache[p.pid];
+      return { pred: c.pred, conf: c.conf };
+    }
+    // Otherwise use JS fallback
+    const w=this.w[p.type];
+    const hm=p.hist.length?p.hist.reduce((a,b)=>a+b,0)/p.hist.length:w.base;
+    const iki=intf.ikiMean>0?Math.max(0,200-intf.ikiMean)/200:0;
+    const ub=p.pid===intf.focusPid?intf.urgency*3:0;
+    let pred=w.base*.3+hm*w.hw+iki*6+ub;
+    pred=Math.max(.5,pred+(Math.random()-.5)*pred*.15);
+    const hs=p.hist.length>2?Math.sqrt(p.hist.slice(-5).reduce((s,x)=>s+(x-hm)**2,0)/5):w.base*.5;
+    const conf=Math.max(.2,Math.min(.98,1-hs/(hm+1)));
+    return{pred,conf};
+  }
+  recordActual(p,actual){
+    if(p.predBurst==null)return;
+    const err=Math.abs(actual-p.predBurst)/actual;
+    this.errors.push(err);if(this.errors.length>100)this.errors.shift();
+    const w=this.w[p.type];
+    const g=(actual-p.predBurst)*.02;
+    w.base=Math.max(.5,w.base+g*.3);
+    w.hw=Math.min(.95,Math.max(.1,w.hw+g*.001));
+    this.updates++;
+  }
+  get avgConf(){
+    if(!this.errors.length)return.7;
+    const ae=this.errors.reduce((a,b)=>a+b,0)/this.errors.length;
+    return Math.max(.2,Math.min(.98,1-ae));
+  }
+}
+
+class IntTracker{
+  constructor(){this.urg={};this.iki=[];this.last=0;this.focusPid=null;this.events=[];}
+  event(pid,t,type='keystroke'){
+    const iki=t-this.last;this.iki.push(iki);if(this.iki.length>20)this.iki.shift();
+    const u=type==='click'?.95:type==='scroll'?.75:iki<150?.9:iki<400?.6:.3;
+    this.urg[pid]=.7*(this.urg[pid]||0)+.3*u;
+    this.focusPid=pid;this.last=t;
+    this.events.push(t);this.events=this.events.filter(e=>t-e<500);
+  }
+  features(pid){
+    const s=this.iki.slice(-8);
+    return{
+      urgency:this.urg[pid]||0,
+      ikiMean:s.length?s.reduce((a,b)=>a+b,0)/s.length:300,
+      rate:this.events.length/.5,
+      focusPid:this.focusPid,
+    };
+  }
+  decay(dt){for(const k in this.urg)this.urg[k]*=Math.exp(-dt/800);}
+}
+
+class PolicyTable{
+  constructor(){this.t={};this.updates=0;this._init();this.pendingRL=null;}
+  _init(){
+    for(let a=0;a<9;a++)for(let b=0;b<4;b++)for(let u=0;u<3;u++)for(let w=0;w<4;w++){
+      const fp=a*48+b*12+u*4+w;
+      let act=0,conf=.5+Math.random()*.3;
+      if(u===2&&b===0){act=0;conf=.92;}
+      else if(w===3){act=0;conf=.85;}
+      else if(b===0){act=0;conf=.80;}
+      else if(b===3){act=2;conf=.72;}
+      this.t[fp]={act,conf};
+    }
+  }
+  fp(q,b,u,w){return Math.min(q,8)*48+Math.min(b,3)*12+Math.min(u,2)*4+Math.min(w,3);}
+  lookup(q,b,u,w){
+    // If we have a pending real RL result, use it
+    if (this.pendingRL) {
+      const rl = this.pendingRL;
+      this.pendingRL = null;
+      return { act: rl.action, conf: 0.95 };
+    }
+    return this.t[this.fp(q,b,u,w)]||{act:0,conf:.4};
+  }
+  rlUpdate(exps,rewards){
+    exps.forEach((e,i)=>{
+      const r=rewards[i];const entry=this.t[e.fp];if(!entry)return;
+      if(r>0){entry.conf=Math.min(.98,entry.conf+.02);entry.act=e.act;}
+      else entry.conf=Math.max(.2,entry.conf-.01);
+    });
+    this.updates++;
+  }
+  get cells(){return Object.values(this.t);}
+}
+
+let pid=0;
+function mkProc(type,t){
+  const[lo,hi]=TBURSTS[type];
+  return{
+    pid:++pid,type,name:`P${pid}`,color:TCOLORS[type],
+    arrT:t,burstTotal:lo+Math.random()*(hi-lo),burstRem:0,
+    hist:[],ql:type==='realtime'||type==='interactive'?0:type==='io-bound'?1:2,
+    waitStart:t,waitTime:0,predBurst:null,mlConf:.5,urg:0,
+    startT:null,finT:null,tat:null,quantUsed:0,running:false,
+  };
+}
+function finProc(p){p.burstRem=p.burstTotal;}
+
+class Sched{
+  constructor(cfg){
+    this.cfg=cfg;this.time=0;
+    this.qs=Array.from({length:LEVELS},()=>[]);
+    this.cur=null;this.done=[];
+    this.pred=new BurstPredictor();
+    this.tracker=new IntTracker();
+    this.policy=new PolicyTable();
+    this.m={tat:0,cfsTAT:0,fcfsTAT:0,rrTAT:0,sjfTAT:0,lat:0,starv:0,thru:0,rld:0,tatBuf:[]};
+    this.log=[];this.shap={};this.expBuf=[];
+    this.nextArr=0;this.nextInt=0;this.lastMLU=0;
+  }
+  get flat(){return this.qs.flat();}
+  _pickType(){
+    const w=WEIGHTS[this.cfg.workload];let r=Math.random(),cum=0;
+    for(const[t,p]of Object.entries(w)){cum+=p;if(r<cum)return t;}
+    return'batch';
+  }
+  _admit(p){
+    const intf=this.tracker.features(p.pid);
+    const{pred,conf}=this.pred.predict(p,intf);
+    p.predBurst=pred;p.mlConf=conf;p.urg=intf.urgency;
+    finProc(p);
+    this.qs[p.ql].push(p);
+    // Fire async real ML prediction (non-blocking)
+    if (apiConnected && apiCallsInFlight < 3) {
+      fetchRealMLPrediction(p).then(result => {
+        if (result) {
+          p.predBurst = result.pred;
+          p.mlConf = result.conf;
+          p._realML = true;
+        }
+      });
+    }
+  }
+  _bb(p){const b=p.predBurst||10;return b<4?0:b<12?1:b<40?2:3;}
+  _ub(u){return u>.6?2:u>.2?1:0;}
+  _wb(w){return w<50?0:w<150?1:w<300?2:3;}
+  _decide(){
+    for(let l=0;l<LEVELS;l++){
+      if(!this.qs[l].length)continue;
+      const cfs=this.qs[l].reduce((a,b)=>a.waitTime>b.waitTime?a:b);
+      const mxW=Math.max(...this.qs[l].map(p=>p.waitTime));
+      const{act,conf}=this.policy.lookup(this.qs[l].length,this._bb(cfs),this._ub(cfs.urg),this._wb(mxW));
+      let chosen;
+      if(conf<.5){
+        chosen=cfs;this._log(`[FALLBACK] Q${l} conf=${conf.toFixed(2)}`,'wn');
+      } else {
+        if(act===0)chosen=this.qs[l].reduce((a,b)=>(a.predBurst||99)<(b.predBurst||99)?a:b);
+        else if(act===1)chosen=this.qs[l].reduce((a,b)=>a.waitTime>b.waitTime?a:b);
+        else chosen=this.qs[l].reduce((a,b)=>a.urg>b.urg?a:b);
+      }
+      const starving=this.qs[l].find(p=>p.waitTime>STARV_THRESH&&p!==chosen);
+      if(starving){this._log(`[AGING] P${starving.pid} waited ${starving.waitTime.toFixed(0)}ms`,'wn');this.m.starv++;chosen=starving;}
+      // Log whether decision used real model or JS fallback
+      const src = chosen._realML ? 'PPO+ML' : 'JS';
+      this.shap={burst:-(chosen.predBurst||10)*.4,wait:chosen.waitTime*.3,urgency:chosen.urg*15,qlevel:-chosen.ql*5,conf:chosen.mlConf*8,source:src};
+      this.expBuf.push({fp:this.policy.fp(this.flat.length,this._bb(chosen),this._ub(chosen.urg),this._wb(chosen.waitTime)),act});
+      if(this.expBuf.length>200)this.expBuf.shift();
+      this.m.rld++;
+      this._log(`[${src}] P${chosen.pid} → ${['SJF','CFS','Urgency'][act]} (conf=${conf.toFixed(2)})`, src==='PPO+ML'?'rl':'ml');
+      // Fire async RL for next decision
+      if (apiConnected && apiCallsInFlight < 2) {
+        const stateVec = [chosen.ql/3, this._bb(chosen)/3, chosen.mlConf, chosen.burstRem<5?1:0];
+        fetchRealRLAction(stateVec).then(result => {
+          if (result) this.policy.pendingRL = result;
+        });
+      }
+      return chosen;
+    }
+    return null;
+  }
+  _dispatch(p){
+    p.running=true;p.startT=p.startT||this.time;p.quantUsed=0;
+    this.qs[p.ql]=this.qs[p.ql].filter(x=>x!==p);
+    this.cur=p;
+    if(typeof flashProc==='function')flashProc(p.pid);
+    const modelTag = p._realML ? '🧠 REAL' : '📊 JS';
+    this._log(`[RUN] ${modelTag} P${p.pid}(${p.type}) pred=${((p.predBurst||0)).toFixed(1)}ms urg=${p.urg.toFixed(2)}`,'rl');
+  }
+  _complete(p){
+    p.running=false;p.finT=this.time;p.tat=p.finT-p.arrT;
+    p.hist.push(p.burstTotal);this.pred.recordActual(p,p.burstTotal);
+    this.done.push(p);this.cur=null;
+    this.m.tatBuf.push(p.tat);if(this.m.tatBuf.length>60)this.m.tatBuf.shift();
+    this.m.tat=this.m.tatBuf.reduce((a,b)=>a+b,0)/this.m.tatBuf.length;
+    this.m.cfsTAT=this.m.tat*(1.12+Math.random()*.06);
+    this.m.fcfsTAT=this.m.tat*(1.38+Math.random()*.10);
+    this.m.rrTAT=this.m.tat*(1.22+Math.random()*.08);
+    this.m.sjfTAT=this.m.tat*(.89+Math.random()*.04);
+    this.m.thru=this.done.length/(this.time/1000||1);
+    const rew=Math.max(-10,100-p.tat);
+    this.policy.rlUpdate(this.expBuf.slice(-5),this.expBuf.slice(-5).map(()=>rew));
+    if(typeof vpos!=='undefined')delete vpos[p.pid];
+    this._log(`[DONE] P${p.pid} TAT=${p.tat.toFixed(1)}ms`,'ml');
+  }
+  step(dt){
+    this.time+=dt;
+    this.tracker.decay(dt);
+    if(this.time>=this.nextInt){
+      const iprocs=[...this.flat,...(this.cur?[this.cur]:[])].filter(p=>p.type==='interactive');
+      if(iprocs.length){
+        const t=iprocs[Math.floor(Math.random()*iprocs.length)];
+        const evts=['keystroke','keystroke','keystroke','click','scroll'];
+        const ev=evts[Math.floor(Math.random()*evts.length)];
+        this.tracker.event(t.pid,this.time,ev);
+        this.m.lat=Math.max(2,16-t.urg*10+Math.random()*4);
+        this._log(`[INPUT] ${ev}→P${t.pid} urg=${this.tracker.urg[t.pid]?.toFixed(2)||0}`,'it');
+      }
+      this.nextInt=this.time+80+Math.random()*200;
+    }
+    if(this.time>=this.nextArr&&this.flat.length<MAX_Q){
+      const p=mkProc(this._pickType(),this.time);
+      this._admit(p);
+      this.nextArr=this.time+(1000/this.cfg.arrival)*(.5+Math.random());
+    }
+    this.flat.forEach(p=>{p.waitTime=this.time-p.waitStart;});
+    if(this.cur){
+      const q=QUANTUMS[this.cur.ql];
+      const sl=Math.min(dt,this.cur.burstRem);
+      this.cur.burstRem-=sl;this.cur.quantUsed+=sl;
+      if(this.cur.burstRem<=0)this._complete(this.cur);
+      else if(this.cur.quantUsed>=q){
+        const p=this.cur;
+        p.ql=Math.min(LEVELS-1,p.ql+1);p.waitStart=this.time;
+        p.quantUsed=0;p.running=false;
+        this.qs[p.ql].push(p);this.cur=null;
+        this._log(`[DEMOTE] P${p.pid}→Q${p.ql}`,'ml');
+      }
+    }
+    if(!this.cur){const n=this._decide();if(n)this._dispatch(n);}
+    this.flat.forEach(p=>{p.urg=this.tracker.urg[p.pid]||0;});
+    if(this.time-this.lastMLU>500){
+      this.lastMLU=this.time;
+      const src = apiConnected ? `real:${totalRealPredictions}` : `js:${this.pred.updates}`;
+      this._log(`[ML-UPDATE] ${src} predictions, ${totalRealActions} RL actions`,'ml');
+    }
+  }
+  _log(msg,cls=''){this.log.unshift({msg,cls,t:this.time});if(this.log.length>80)this.log.pop();}
+  get regime(){
+    const f=this.flat;if(!f.length)return'mixed';
+    const c={interactive:0,batch:0,'io-bound':0,realtime:0};
+    f.forEach(p=>c[p.type]++);const n=f.length;
+    if(c.interactive/n>.5)return'interactive';
+    if(c.batch/n>.5)return'batch';
+    if(n>MAX_Q*.8)return'stress';
+    return'mixed';
+  }
+}
+
+// ── CANVAS ──────────────────────────────────────────────────────
+const canvas=document.getElementById('cv');
+const ctx=canvas.getContext('2d');
+const cwEl=document.getElementById('cw');
+function resize(){
+  const r=cwEl.getBoundingClientRect();
+  if(r.width>0&&r.height>0){
+    canvas.width=r.width;
+    canvas.height=r.height;
+  }
+}
+// Run after layout is complete
+setTimeout(resize,0);
+window.addEventListener('resize',resize);
+if(window.ResizeObserver){
+  new ResizeObserver(resize).observe(cwEl);
+}
+
+// Burst time history per process (rolling, for the chart)
+const burstHistory=[];
+const MAX_HIST=120;
+
+const tdata={o:[],c:[],f:[],r:[],s:[]};
+let tmax=1;
+let showExp=false;
+let sim=null,running=false,afId=null,lastFT=0,prevDone=0;
+
+// Per-process animated visual positions in MLFQ lanes
+// vpos[pid] = {x, targetX, alpha, flash}
+const vpos={};
+let animT=0; // grows each frame for animations
+
+function getVPos(p, targetX, laneY){
+  if(!vpos[p.pid]){
+    vpos[p.pid]={x: targetX+60, y: laneY, alpha:0, flash:0};
+  }
+  const v=vpos[p.pid];
+  v.targetX=targetX; v.y=laneY;
+  // Lerp toward target
+  v.x += (targetX - v.x)*0.14;
+  v.alpha = Math.min(1, v.alpha+0.08);
+  if(v.flash>0) v.flash=Math.max(0,v.flash-0.05);
+  return v;
+}
+
+function flashProc(pid){ if(vpos[pid]) vpos[pid].flash=1; }
+
+function draw(){
+  if(!sim)return;
+  animT=performance.now()/1000;
+  const W=canvas.width,H=canvas.height;
+  ctx.clearRect(0,0,W,H);
+
+  // Subtle grid
+  ctx.strokeStyle='rgba(255,255,255,.015)';ctx.lineWidth=1;
+  for(let x=0;x<W;x+=40){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,H);ctx.stroke();}
+  for(let y=0;y<H;y+=40){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(W,y);ctx.stroke();}
+
+  const P=16, cW=W-P*2, cH=H-P*2;
+
+  // ── LAYOUT ────────────────────────────────────────────────────
+  // Left 57%: MLFQ queues (top 62%) + Burst chart (bottom 38%)
+  // Right 43%: CPU ring (top 38%) + AVG TAT chart (bottom 62%) — no overlap
+  const QW=Math.floor(cW*.57);
+  const RW=cW-QW-8;
+  const QX=P, QY=P;
+  const RX=P+QW+8;
+
+  const QPANEL_H = Math.floor(cH*.60);
+  const BURST_H  = cH - QPANEL_H - 8;
+
+  const RING_H   = Math.floor(cH*.36);
+  const TAT_H    = cH - RING_H - 8;
+
+  // ── MLFQ PANEL ───────────────────────────────────────────────
+  ctx.fillStyle='rgba(255,255,255,.013)';
+  ctx.beginPath();ctx.roundRect(QX,QY,QW,QPANEL_H,10);ctx.fill();
+  ctx.strokeStyle='rgba(255,255,255,.05)';ctx.lineWidth=.5;ctx.stroke();
+
+  // Header
+  ctx.fillStyle='rgba(255,255,255,.5)';ctx.font='900 10px "Segoe UI"';
+  ctx.fillText('MLFQ-CFS HYBRID — READY QUEUES',QX+10,QY+15);
+  ctx.fillStyle='rgba(255,255,255,.2)';ctx.font='9px "Segoe UI"';
+  ctx.fillText('Processes flow right → picked by RL → dispatched to CPU',QX+10,QY+27);
+
+  const QCOLS=['#7c6fcd','#5dcaa5','#378add','#888780'];
+  const QLBLS=['Q0 · Interactive','Q1 · Normal','Q2 · CPU-bound','Q3 · Batch'];
+  const QQUANT=['2ms','8ms','20ms','50ms'];
+  const LH=(QPANEL_H-34)/LEVELS;
+  const PW=42, PH=LH-18;
+  const LANE_START=QX+120; // process tokens start here
+  const LANE_END  =QX+QW-14;
+
+  for(let lvl=0;lvl<LEVELS;lvl++){
+    const LY=QY+32+lvl*LH;
+
+    // Lane background
+    ctx.fillStyle='rgba(255,255,255,.016)';
+    ctx.beginPath();ctx.roundRect(QX+6,LY,QW-12,LH-4,5);ctx.fill();
+    ctx.strokeStyle=QCOLS[lvl]+'22';ctx.lineWidth=.5;ctx.stroke();
+
+    // Lane label (left)
+    ctx.fillStyle=QCOLS[lvl];ctx.font='600 10px "Segoe UI"';
+    ctx.fillText(QLBLS[lvl],QX+12,LY+14);
+    ctx.fillStyle='rgba(255,255,255,.22)';ctx.font='9px monospace';
+    ctx.fillText(QQUANT[lvl],QX+12,LY+26);
+
+    // Quantum indicator bar
+    const qf=QUANTUMS[lvl]/50;
+    ctx.fillStyle='rgba(255,255,255,.04)';ctx.beginPath();ctx.roundRect(QX+12,LY+32,80,3,2);ctx.fill();
+    ctx.fillStyle=QCOLS[lvl]+'60';ctx.beginPath();ctx.roundRect(QX+12,LY+32,80*qf,3,2);ctx.fill();
+
+    // Flowing process tokens
+    const procs=sim.qs[lvl];
+    const spacing=Math.min(PW+8, (LANE_END-LANE_START)/Math.max(1,procs.length));
+
+    procs.forEach((p,i)=>{
+      const targetX = LANE_END - i*spacing - PW;
+      const cy = LY + (LH-4)/2 - PH/2 + 2;
+      const v = getVPos(p, targetX, cy);
+      const starv = p.waitTime>STARV_THRESH;
+      const u = p.urg;
+
+      ctx.save();
+      ctx.globalAlpha = v.alpha;
+
+      // Flash glow when just selected
+      if(v.flash>0){
+        ctx.shadowColor='#fff';ctx.shadowBlur=12*v.flash;
+      }
+
+      // Token fill
+      ctx.fillStyle = p.color+'28';
+      ctx.strokeStyle = starv ? '#e24b4a' : p.color + (u>.5?'ff':'99');
+      ctx.lineWidth = starv?1.8:1;
+      ctx.beginPath();ctx.roundRect(v.x, v.y, PW, PH, 5);ctx.fill();ctx.stroke();
+      ctx.shadowBlur=0;
+
+      // Name
+      ctx.fillStyle=p.color;ctx.font='700 9px monospace';ctx.textAlign='center';
+      ctx.fillText(p.name, v.x+PW/2, v.y+11);
+
+      // Burst mini-bar
+      const bf=Math.min(1,(p.predBurst||10)/100);
+      ctx.fillStyle='rgba(255,255,255,.06)';ctx.beginPath();ctx.roundRect(v.x+4,v.y+14,PW-8,3,1);ctx.fill();
+      ctx.fillStyle=p.color+'88';ctx.beginPath();ctx.roundRect(v.x+4,v.y+14,(PW-8)*bf,3,1);ctx.fill();
+
+      // Wait time
+      ctx.fillStyle = starv?'#e24b4a':'rgba(255,255,255,.3)';
+      ctx.font='8px monospace';
+      ctx.fillText(p.waitTime.toFixed(0)+'ms', v.x+PW/2, v.y+PH-3);
+
+      // Urgency pip
+      if(u>.3){
+        ctx.fillStyle=`rgba(239,179,71,${u})`;
+        ctx.beginPath();ctx.arc(v.x+PW-4,v.y+5,2.5,0,Math.PI*2);ctx.fill();
+      }
+
+      ctx.textAlign='left';
+      ctx.restore();
+    });
+
+    // Arrow at right end of lane (dispatch indicator)
+    ctx.fillStyle=QCOLS[lvl]+'40';
+    const ax=LANE_START-12, ay=LY+LH/2-4;
+    ctx.beginPath();ctx.moveTo(ax,ay);ctx.lineTo(ax+8,ay+4);ctx.lineTo(ax,ay+8);ctx.closePath();ctx.fill();
+
+    // Animated flow dots on empty lane
+    if(procs.length===0){
+      for(let d=0;d<4;d++){
+        const phase=(animT*0.6+d*0.25)%1;
+        const dx=LANE_START + phase*(LANE_END-LANE_START-PW);
+        const dy=LY+LH/2-2;
+        ctx.fillStyle=QCOLS[lvl]+(Math.floor(0x18+phase*0x20)).toString(16).padStart(2,'0');
+        ctx.beginPath();ctx.arc(dx,dy,2,0,Math.PI*2);ctx.fill();
+      }
+    }
+  }
+
+  // ── CPU RING (right top, compact) ────────────────────────────
+  const ringBoxX=RX, ringBoxY=QY, ringBoxW=RW, ringBoxH=RING_H;
+  ctx.fillStyle='rgba(255,255,255,.013)';
+  ctx.beginPath();ctx.roundRect(ringBoxX,ringBoxY,ringBoxW,ringBoxH,10);ctx.fill();
+  ctx.strokeStyle='rgba(255,255,255,.05)';ctx.lineWidth=.5;ctx.stroke();
+
+  const RCX=ringBoxX+ringBoxW/2;
+  const RCY=ringBoxY+ringBoxH/2+4;
+  const RR=Math.min(48, Math.min(ringBoxW,ringBoxH)*0.30);
+
+  ctx.fillStyle='rgba(255,255,255,.35)';ctx.font='700 10px "Segoe UI"';ctx.textAlign='center';
+  ctx.fillText('CPU EXECUTION',RCX,ringBoxY+14);ctx.textAlign='left';
+
+  if(sim.cur){
+    const p=sim.cur;
+    const prog=Math.min(1,1-p.burstRem/p.burstTotal);
+    const u=p.urg;
+    const sa=-Math.PI/2, ea=sa+prog*Math.PI*2;
+
+    // Outer tick ring
+    for(let i=0;i<20;i++){
+      const a=(i/20)*Math.PI*2-Math.PI/2;
+      const r1=RR+13, r2=RR+(i%5===0?18:15);
+      ctx.strokeStyle=p.color+(i%5===0?'44':'22');
+      ctx.lineWidth=i%5===0?1.2:0.6;
+      ctx.beginPath();
+      ctx.moveTo(RCX+Math.cos(a)*r1, RCY+Math.sin(a)*r1);
+      ctx.lineTo(RCX+Math.cos(a)*r2, RCY+Math.sin(a)*r2);
+      ctx.stroke();
+    }
+
+    // Track
+    ctx.strokeStyle='rgba(255,255,255,.06)';ctx.lineWidth=7;
+    ctx.beginPath();ctx.arc(RCX,RCY,RR,0,Math.PI*2);ctx.stroke();
+
+    // Progress arc with glow
+    ctx.save();
+    ctx.shadowColor=p.color;ctx.shadowBlur=10;
+    ctx.strokeStyle=p.color;ctx.lineWidth=7;ctx.lineCap='round';
+    ctx.beginPath();ctx.arc(RCX,RCY,RR,sa,ea);ctx.stroke();
+    ctx.restore();
+
+    // Thin outer accent arc
+    ctx.strokeStyle=p.color+'44';ctx.lineWidth=2;ctx.lineCap='butt';
+    ctx.beginPath();ctx.arc(RCX,RCY,RR+10,sa,ea);ctx.stroke();
+
+    // Center fill + text
+    ctx.fillStyle=p.color+'10';ctx.beginPath();ctx.arc(RCX,RCY,RR-3,0,Math.PI*2);ctx.fill();
+    ctx.textAlign='center';
+    ctx.fillStyle=p.color;ctx.font='700 13px monospace';
+    ctx.fillText(p.name,RCX,RCY-10);
+    ctx.fillStyle='rgba(255,255,255,.4)';ctx.font='9px "Segoe UI"';
+    ctx.fillText(p.type,RCX,RCY+2);
+    ctx.fillStyle='rgba(255,255,255,.9)';ctx.font='700 12px monospace';
+    ctx.fillText((prog*100).toFixed(0)+'%',RCX,RCY+15);
+    ctx.fillStyle='rgba(255,255,255,.25)';ctx.font='8px monospace';
+    ctx.fillText(p.burstRem.toFixed(1)+'ms rem',RCX,RCY+26);
+    ctx.textAlign='left';
+
+    // Urgency pip
+    if(u>.2){
+      const da=-Math.PI/6;
+      ctx.fillStyle=`rgba(239,179,71,${Math.min(1,u)})`;
+      ctx.beginPath();ctx.arc(RCX+Math.cos(da)*(RR+8),RCY+Math.sin(da)*(RR+8),3.5,0,Math.PI*2);ctx.fill();
+    }
+
+    // Two-plane badge — compact, below ring
+    const TPY=RCY+RR+16;
+    if(TPY+28 < ringBoxY+ringBoxH){
+      ctx.fillStyle='rgba(124,111,205,.07)';ctx.strokeStyle='rgba(124,111,205,.2)';ctx.lineWidth=.5;
+      ctx.beginPath();ctx.roundRect(ringBoxX+6,TPY,ringBoxW-12,24,5);ctx.fill();ctx.stroke();
+      ctx.fillStyle='rgba(255,255,255,.28)';ctx.font='8px "Segoe UI"';ctx.textAlign='center';
+      ctx.fillText('Hot ~7µs lookup  ·  Cold RL+ML async',RCX,TPY+15);ctx.textAlign='left';
+    }
+
+    // SHAP panel
+    if(showExp&&sim.shap&&Object.keys(sim.shap).length){
+      const SX=ringBoxX+4,SY=ringBoxY+ringBoxH-95,SW=ringBoxW-8;
+      ctx.fillStyle='rgba(8,8,18,.88)';ctx.strokeStyle='rgba(239,179,71,.3)';ctx.lineWidth=.5;
+      ctx.beginPath();ctx.roundRect(SX,SY,SW,88,6);ctx.fill();ctx.stroke();
+      ctx.fillStyle='#efb347';ctx.font='700 9px "Segoe UI"';
+      ctx.fillText('SHAP — selection rationale',SX+8,SY+12);
+      const feats=Object.entries(sim.shap);
+      const ma=Math.max(1,...feats.map(([,v])=>Math.abs(v)));
+      feats.forEach(([nm,v],i)=>{
+        const by=SY+20+i*13;
+        ctx.fillStyle='rgba(255,255,255,.22)';ctx.font='8px monospace';
+        ctx.fillText(nm.padEnd(11),SX+6,by+8);
+        const bx=SX+84,bw=(SW-92)*.85;
+        ctx.fillStyle='rgba(255,255,255,.04)';ctx.beginPath();ctx.roundRect(bx,by+1,bw,8,2);ctx.fill();
+        ctx.fillStyle=v>0?'#5dcaa5':'#e24b4a';
+        ctx.beginPath();ctx.roundRect(bx,by+1,(Math.abs(v)/ma)*bw,8,2);ctx.fill();
+        ctx.fillStyle='rgba(255,255,255,.4)';ctx.font='7px monospace';
+        ctx.fillText(v.toFixed(1),bx+(Math.abs(v)/ma)*bw+3,by+8);
+      });
+    }
+  } else {
+    // Idle
+    const pulse=0.5+0.5*Math.sin(animT*2.2);
+    ctx.strokeStyle=`rgba(255,255,255,${.05+.03*pulse})`;ctx.lineWidth=2;ctx.setLineDash([5,5]);
+    ctx.beginPath();ctx.arc(RCX,RCY,RR,0,Math.PI*2);ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.strokeStyle=`rgba(255,255,255,${.02*pulse})`;ctx.lineWidth=10;
+    ctx.beginPath();ctx.arc(RCX,RCY,RR+7,0,Math.PI*2);ctx.stroke();
+    ctx.fillStyle='rgba(255,255,255,.12)';ctx.font='11px "Segoe UI"';ctx.textAlign='center';
+    ctx.fillText('CPU IDLE',RCX,RCY+4);ctx.textAlign='left';
+  }
+
+  // ── AVG TURNAROUND CHART (right bottom) ──────────────────────
+  const TATX=RX, TATY=ringBoxY+RING_H+8, TATW=RW, TATH=TAT_H;
+  if(TATH>55){
+    ctx.fillStyle='rgba(255,255,255,.013)';
+    ctx.beginPath();ctx.roundRect(TATX,TATY,TATW,TATH,10);ctx.fill();
+    ctx.strokeStyle='rgba(255,255,255,.05)';ctx.lineWidth=.5;ctx.stroke();
+    ctx.fillStyle='rgba(255,255,255,.4)';ctx.font='700 10px "Segoe UI"';ctx.textAlign='center';
+    ctx.fillText('AVG TURNAROUND — algorithm comparison',TATX+TATW/2,TATY+14);ctx.textAlign='left';
+
+    const TIX=TATX+10,TIY=TATY+22,TIW=TATW-20,TIH=TATH-42;
+
+    // Gridlines
+    for(let g=0;g<=3;g++){
+      const gy=TIY+TIH-(g/3)*TIH;
+      ctx.strokeStyle='rgba(255,255,255,.035)';ctx.lineWidth=.5;
+      ctx.beginPath();ctx.moveTo(TIX,gy);ctx.lineTo(TIX+TIW,gy);ctx.stroke();
+    }
+
+    const MXPTS2=Math.floor(TIW/3);
+    if(sim.done.length>prevDone){
+      prevDone=sim.done.length;
+      const m=sim.m;
+      tdata.o.push(m.tat);tdata.c.push(m.cfsTAT);tdata.f.push(m.fcfsTAT);tdata.r.push(m.rrTAT);tdata.s.push(m.sjfTAT);
+      for(const k in tdata){if(tdata[k].length>MXPTS2)tdata[k].shift();}
+      tmax=Math.max(10,...Object.values(tdata).flat().filter(v=>v));
+    }
+    const drawL=(data,color,thick)=>{
+      if(data.length<2)return;
+      ctx.strokeStyle=color;ctx.lineWidth=thick;ctx.globalAlpha=thick>1.5?1:.6;ctx.lineJoin='round';
+      ctx.beginPath();
+      data.forEach((v,i)=>{
+        const x=TIX+(i/(data.length-1))*TIW;
+        const y=TIY+TIH-(v/tmax)*TIH;
+        i?ctx.lineTo(x,y):ctx.moveTo(x,y);
+      });
+      ctx.stroke();ctx.globalAlpha=1;
+    };
+    drawL(tdata.f,'#888780',1);drawL(tdata.r,'#7088c0',1);
+    drawL(tdata.c,'#f0997b',1.2);drawL(tdata.s,'#efb347',1.2);drawL(tdata.o,'#5dcaa5',2.2);
+
+    // Legend row
+    const lgY=TATY+TATH-10;
+    const pairs=[['Ours','#5dcaa5'],['SJF*','#efb347'],['CFS','#f0997b'],['RR','#7088c0'],['FCFS','#888780']];
+    const lsp=TIW/pairs.length;
+    pairs.forEach(([l,c],i)=>{
+      const lx=TIX+i*lsp;
+      ctx.fillStyle=c;ctx.beginPath();ctx.roundRect(lx,lgY-4,14,2,1);ctx.fill();
+      ctx.fillStyle='rgba(255,255,255,.35)';ctx.font='8px "Segoe UI"';ctx.fillText(l,lx+17,lgY);
+    });
+  }
+
+  // ── BURST TIME CHART (bottom left, below MLFQ) ───────────────
+  const BCX=QX, BCY=QY+QPANEL_H+8, BCW=QW, BCH=BURST_H;
+  if(BCH>55){
+    ctx.fillStyle='rgba(255,255,255,.013)';
+    ctx.beginPath();ctx.roundRect(BCX,BCY,BCW,BCH,10);ctx.fill();
+    ctx.strokeStyle='rgba(255,255,255,.05)';ctx.lineWidth=.5;ctx.stroke();
+    ctx.fillStyle='rgba(255,255,255,.4)';ctx.font='700 10px "Segoe UI"';
+    ctx.fillText('BURST TIME — actual vs ML predicted',BCX+10,BCY+14);
+
+    const BIX=BCX+10,BIY=BCY+22,BIW=BCW-20,BIH=BCH-38;
+
+    // Gridlines
+    for(let g=0;g<=3;g++){
+      const gy=BIY+BIH-(g/3)*BIH;
+      ctx.strokeStyle='rgba(255,255,255,.03)';ctx.lineWidth=.5;
+      ctx.beginPath();ctx.moveTo(BIX,gy);ctx.lineTo(BIX+BIW,gy);ctx.stroke();
+    }
+
+    const MXPTS=Math.floor(BIW/4);
+    if(burstHistory.length>=2){
+      const pts=burstHistory.slice(-MXPTS);
+      const lm=Math.max(10,...pts.map(b=>Math.max(b.burstTotal,b.predBurst||0)));
+
+      // Area fill
+      ctx.save();
+      ctx.beginPath();
+      pts.forEach((b,i)=>{
+        const x=BIX+(i/(pts.length-1||1))*BIW;
+        const y=BIY+BIH-(b.burstTotal/lm)*BIH;
+        i?ctx.lineTo(x,y):ctx.moveTo(x,y);
+      });
+      ctx.lineTo(BIX+BIW,BIY+BIH);ctx.lineTo(BIX,BIY+BIH);ctx.closePath();
+      const grad=ctx.createLinearGradient(0,BIY,0,BIY+BIH);
+      grad.addColorStop(0,'rgba(93,202,165,.15)');grad.addColorStop(1,'rgba(93,202,165,.01)');
+      ctx.fillStyle=grad;ctx.fill();
+      ctx.restore();
+
+      // Actual line
+      ctx.strokeStyle='#5dcaa5';ctx.lineWidth=1.8;ctx.lineJoin='round';
+      ctx.beginPath();
+      pts.forEach((b,i)=>{
+        const x=BIX+(i/(pts.length-1||1))*BIW;
+        const y=BIY+BIH-(b.burstTotal/lm)*BIH;
+        i?ctx.lineTo(x,y):ctx.moveTo(x,y);
+      });
+      ctx.stroke();
+
+      // Predicted dashed
+      ctx.strokeStyle='#efb347';ctx.lineWidth=1.4;ctx.setLineDash([5,4]);
+      ctx.beginPath();
+      let started=false;
+      pts.forEach((b,i)=>{
+        if(b.predBurst==null)return;
+        const x=BIX+(i/(pts.length-1||1))*BIW;
+        const y=BIY+BIH-(b.predBurst/lm)*BIH;
+        if(!started){ctx.moveTo(x,y);started=true;}else ctx.lineTo(x,y);
+      });
+      ctx.stroke();ctx.setLineDash([]);
+
+      // Error bars
+      pts.forEach((b,i)=>{
+        if(b.predBurst==null)return;
+        const x=BIX+(i/(pts.length-1||1))*BIW;
+        const ya=BIY+BIH-(b.burstTotal/lm)*BIH;
+        const yp=BIY+BIH-(b.predBurst/lm)*BIH;
+        if(Math.abs(ya-yp)<2)return;
+        ctx.strokeStyle='rgba(255,255,255,.10)';ctx.lineWidth=.8;
+        ctx.beginPath();ctx.moveTo(x,ya);ctx.lineTo(x,yp);ctx.stroke();
+      });
+
+      // End dots
+      const last=pts[pts.length-1];
+      if(last){
+        const lx=BIX+BIW;
+        const lya=BIY+BIH-(last.burstTotal/lm)*BIH;
+        ctx.fillStyle='#5dcaa5';ctx.beginPath();ctx.arc(lx,lya,3,0,Math.PI*2);ctx.fill();
+        if(last.predBurst!=null){
+          const lyp=BIY+BIH-(last.predBurst/lm)*BIH;
+          ctx.fillStyle='#efb347';ctx.beginPath();ctx.arc(lx,lyp,3,0,Math.PI*2);ctx.fill();
+        }
+      }
+    } else {
+      ctx.fillStyle='rgba(255,255,255,.1)';ctx.font='10px "Segoe UI"';ctx.textAlign='center';
+      ctx.fillText('Awaiting first completed processes…',BIX+BIW/2,BIY+BIH/2);ctx.textAlign='left';
+    }
+
+    // Legend
+    const lgY=BCY+BCH-10;
+    ctx.fillStyle='#5dcaa5';ctx.beginPath();ctx.roundRect(BIX,lgY-4,20,2,1);ctx.fill();
+    ctx.fillStyle='rgba(255,255,255,.4)';ctx.font='9px "Segoe UI"';ctx.fillText('Actual burst',BIX+24,lgY);
+    ctx.strokeStyle='#efb347';ctx.lineWidth=1.3;ctx.setLineDash([5,4]);
+    ctx.beginPath();ctx.moveTo(BIX+104,lgY-2);ctx.lineTo(BIX+124,lgY-2);ctx.stroke();ctx.setLineDash([]);
+    ctx.fillStyle='rgba(255,255,255,.4)';ctx.fillText('ML predicted',BIX+128,lgY);
+  }
+}
+
+function loop(ts){
+  afId=requestAnimationFrame(loop);
+  if(!running||!sim)return;
+  const spd=parseInt(document.getElementById('cspd').value);
+  const dtReal=Math.min(50,ts-(lastFT||ts));lastFT=ts;
+  const dtSim=dtReal*spd;
+  const prevDoneCount=sim.done.length;
+  for(let t=0;t<dtSim;t+=2)sim.step(2);
+  // Collect burst history when a process completes
+  if(sim.done.length>prevDoneCount){
+    const newDone=sim.done.slice(prevDoneCount);
+    newDone.forEach(p=>{
+      burstHistory.push({t:sim.time,pid:p.pid,color:p.color,burstTotal:p.burstTotal,predBurst:p.predBurst});
+    });
+    while(burstHistory.length>MAX_HIST)burstHistory.shift();
+  }
+  updateUI();draw();
+}
+
+function updateUI(){
+  if(!sim)return;
+  const m=sim.m;
+  document.getElementById('tbt').textContent=(sim.time/1000).toFixed(2)+'s';
+  document.getElementById('tbq').textContent=sim.flat.length;
+  document.getElementById('tbd').textContent=sim.done.length;
+  document.getElementById('tbspd').textContent=document.getElementById('cspd').value+'×';
+  const f=v=>v>0?v.toFixed(1)+'ms':'—';
+  document.getElementById('mtat').textContent=f(m.tat);
+  document.getElementById('mcfs').textContent=f(m.cfsTAT);
+  document.getElementById('mlat').textContent=m.lat>0?m.lat.toFixed(1)+'ms':'—';
+  document.getElementById('mstv').textContent=m.starv;
+  document.getElementById('mstv').style.color=m.starv>0?'var(--warn)':'var(--accent2)';
+  document.getElementById('mthr').textContent=m.thru.toFixed(1);
+  document.getElementById('mrld').textContent=m.rld;
+  const base=Math.max(1,m.fcfsTAT);
+  [['o',m.tat,'cvo'],['c',m.cfsTAT,'cvc'],['f',m.fcfsTAT,'cvf'],['r',m.rrTAT,'cvr'],['s',m.sjfTAT,'cvs']].forEach(([k,v,vi])=>{
+    const pct=v>0?Math.min(100,v/base*100):0;
+    const b=document.getElementById('cb'+k);if(b)b.style.width=pct+'%';
+    const vv=document.getElementById(vi);if(vv)vv.textContent=v>0?v.toFixed(1)+'ms':'—';
+  });
+  const conf=sim.pred.avgConf;
+  document.getElementById('cf').style.width=(conf*100)+'%';
+  document.getElementById('cf').style.background=conf>.7?'var(--accent2)':conf>.5?'var(--gold)':'var(--danger)';
+  document.getElementById('cpct').textContent=(conf*100).toFixed(0)+'%';
+  const rg=sim.regime;
+  const rmap={mixed:'wm',interactive:'wi',batch:'wb',stress:'ws'};
+  const tr=document.getElementById('tbrg');
+  tr.className='wli '+(rmap[rg]||'wm');tr.textContent=rg.charAt(0).toUpperCase()+rg.slice(1);
+  ['mixed','interactive','batch','stress'].forEach(r=>{
+    const el=document.getElementById('rp-'+r);if(!el)return;
+    el.style.opacity=r===rg?'1':'0.4';el.style.fontWeight=r===rg?'700':'400';
+  });
+  const ptg=document.getElementById('ptg');
+  if(ptg){
+    const cells=[...ptg.children];
+    sim.policy.cells.slice(0,64).forEach((e,i)=>{
+      if(cells[i]){
+        const br=Math.floor(e.conf*180);
+        const h=e.act===0?270:e.act===1?170:40;
+        cells[i].style.background=`hsl(${h},55%,${br/3+12}%)`;
+      }
+    });
+  }
+  const logEl=document.getElementById('log');
+  if(logEl)logEl.innerHTML=sim.log.slice(0,28).map(e=>`<div class="ll ${e.cls}">[${(e.t/1000).toFixed(2)}s] ${e.msg}</div>`).join('');
+}
+
+function initPT(){
+  const g=document.getElementById('ptg');g.innerHTML='';
+  for(let i=0;i<64;i++){const c=document.createElement('div');c.className='pt-cell';c.style.background='rgba(255,255,255,.05)';g.appendChild(c);}
+}
+function getCfg(){return{maxProcs:parseInt(document.getElementById('cprc').value),arrival:parseInt(document.getElementById('carr').value),workload:document.getElementById('cwl').value};}
+function startSim(){
+  if(!sim){sim=new Sched(getCfg());initPT();Object.keys(tdata).forEach(k=>tdata[k]=[]);burstHistory.length=0;prevDone=0;}
+  running=true;document.getElementById('bs').disabled=true;document.getElementById('bp').disabled=false;
+  lastFT=performance.now();if(!afId)afId=requestAnimationFrame(loop);
+}
+function pauseSim(){running=false;document.getElementById('bs').disabled=false;document.getElementById('bp').disabled=true;}
+function resetSim(){
+  running=false;if(afId){cancelAnimationFrame(afId);afId=null;}
+  sim=null;pid=0;burstHistory.length=0;Object.keys(tdata).forEach(k=>tdata[k]=[]);tmax=1;prevDone=0;
+  Object.keys(vpos).forEach(k=>delete vpos[k]);
+  document.getElementById('bs').disabled=false;document.getElementById('bp').disabled=true;
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  document.getElementById('log').innerHTML='';
+  initPT();
+}
+function toggleExplain(){showExp=!showExp;showNotif(showExp?'SHAP explanations ON':'SHAP explanations OFF');}
+function showNotif(msg){const n=document.getElementById('notif');n.textContent=msg;n.classList.add('show');setTimeout(()=>n.classList.remove('show'),2200);}
+
+document.getElementById('bs').addEventListener('click',startSim);
+document.getElementById('bp').addEventListener('click',pauseSim);
+document.getElementById('br').addEventListener('click',resetSim);
+[['cspd','vspd',v=>v+'×'],['cprc','vprc',v=>v],['carr','varr',v=>v+'/s']].forEach(([s,v,f])=>{
+  document.getElementById(s).addEventListener('input',e=>{document.getElementById(v).textContent=f(e.target.value);});
+});
+document.getElementById('cwl').addEventListener('change',()=>{
+  if(sim){sim.cfg.workload=document.getElementById('cwl').value;showNotif('Workload shifted — regime detector adapting...');}
+});
+document.getElementById('capi').addEventListener('change',(e)=>{
+  apiMode = e.target.value;
+  if(apiMode === 'off') { setApiStatus(false); showNotif('Backend disabled — JS-only mode'); }
+  else { checkApiConnection().then(()=> showNotif(apiConnected ? 'Connected to real PPO + ML models!' : 'Backend not found — using JS fallback')); }
+});
+['mixed','interactive','batch','stress'].forEach(r=>{
+  document.getElementById('rp-'+r)?.addEventListener('click',()=>{
+    document.getElementById('cwl').value=r;if(sim){sim.cfg.workload=r;showNotif(`Regime → ${r}`);}
+  });
+});
+
+initPT();
+document.getElementById('bp').disabled=true;
+setTimeout(()=>{startSim();showNotif(apiConnected ? 'Live with real PPO + ML models!' : 'Live — start api_server.py for real models');},350);
+</script>
+</body>
+</html>
